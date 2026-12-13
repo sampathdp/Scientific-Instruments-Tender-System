@@ -102,7 +102,7 @@ class MasterDataSeeder extends Seeder
         foreach ($services as [$code, $name, $cat, $unit, $price, $cost]) {
             Service::query()->updateOrCreate(['code' => $code], [
                 'name' => $name, 'category_id' => $cat, 'unit' => $unit, 'selling_price' => $price, 'cost' => $cost, 'tax_rate_id' => $vat,
-                'description' => "{$name} carried out by MediCore certified biomedical engineers.", 'is_active' => true,
+                'description' => "{$name} carried out by Scientific Instruments certified biomedical engineers.", 'is_active' => true,
             ]);
         }
 

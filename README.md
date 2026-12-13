@@ -1,6 +1,6 @@
-# MediCore BMS — Tender, Procurement, Sales & Financial Management (DEMO)
+# Scientific Instruments BMS — Tender, Procurement, Sales & Financial Management (DEMO)
 
-> **Demonstration system.** MediCore Medical Solutions (Pvt) Ltd, its customers, suppliers, products, tenders and
+> **Demonstration system.** Scientific Instruments (Pvt) Ltd, its customers, suppliers, products, tenders and
 > tender awards are fictional. No real institution's name, logo or award is represented. Amounts are in LKR and
 > business dates use the Asia/Colombo time zone.
 

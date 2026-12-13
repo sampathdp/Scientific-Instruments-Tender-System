@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: { default: "MediCore BMS (Demo)", template: "%s · MediCore BMS (Demo)" },
+  title: { default: "Scientific Instruments BMS (Demo)", template: "%s · Scientific Instruments BMS (Demo)" },
   description: "Demo: tender, procurement, sales and financial management for a medical equipment supplier.",
   robots: { index: false, follow: false },
 };

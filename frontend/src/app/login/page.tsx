@@ -94,8 +94,8 @@ export default function LoginPage() {
         <div className="flex items-center gap-2.5">
           <div className="flex size-9 items-center justify-center rounded-lg bg-teal-500/20 text-teal-300"><Activity className="size-5" /></div>
           <div>
-            <p className="font-semibold">MediCore BMS</p>
-            <p className="text-xs text-slate-300">Medical Equipment Supplier Management</p>
+            <p className="font-semibold">Scientific Instruments (Pvt) Ltd</p>
+            <p className="text-xs text-slate-300">Business Management System</p>
           </div>
         </div>
         <div className="max-w-md space-y-4">
@@ -108,7 +108,7 @@ export default function LoginPage() {
         <div className="flex items-start gap-2 rounded-lg bg-white/5 p-3 text-xs text-slate-300">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-300" />
           <p>
-            DEMO ENVIRONMENT. MediCore Medical Solutions (Pvt) Ltd, its customers, suppliers, tenders and awards are fictional and are
+            DEMO ENVIRONMENT. Scientific Instruments (Pvt) Ltd, its customers, suppliers, tenders and awards are fictional and are
             not associated with any real institution.
           </p>
         </div>

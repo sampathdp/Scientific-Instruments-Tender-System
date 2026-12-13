@@ -34,8 +34,8 @@ class FoundationSeeder extends Seeder
         }
 
         CompanySetting::query()->updateOrCreate(['id' => 1], [
-            'company_name' => 'MediCore Medical Solutions (Pvt) Ltd',
-            'legal_name' => 'MediCore Medical Solutions (Private) Limited',
+            'company_name' => 'Scientific Instruments (Pvt) Ltd',
+            'legal_name' => 'Scientific Instruments (Private) Limited',
             'registration_no' => 'PV 00281734',
             'vat_no' => '114928374-7000',
             'address' => "No. 218, Baseline Road\nColombo 09, Sri Lanka",
@@ -44,9 +44,9 @@ class FoundationSeeder extends Seeder
             'website' => 'www.medicore.demo',
             'currency' => 'LKR',
             'timezone' => 'Asia/Colombo',
-            'bank_details' => "Bank: Ceylon Commercial Bank PLC (demo)\nA/C Name: MediCore Medical Solutions (Pvt) Ltd\nA/C No: 1002 4471 8832 · Branch: Borella",
+            'bank_details' => "Bank: Ceylon Commercial Bank PLC (demo)\nA/C Name: Scientific Instruments (Pvt) Ltd\nA/C No: 1002 4471 8832 · Branch: Borella",
             'quotation_terms' => "1. Prices are quoted in Sri Lankan Rupees and include delivery within Sri Lanka.\n2. Delivery: 4-6 weeks from receipt of a confirmed purchase order, subject to prior sale.\n3. Warranty: 12 months comprehensive warranty on equipment from the date of installation.\n4. Payment: 30 days from the date of invoice.\n5. Installation, commissioning and user training are included where stated.",
-            'invoice_terms' => "Payment due within the agreed credit period. Please quote the invoice number on all remittances.\nCheques to be drawn in favour of MediCore Medical Solutions (Pvt) Ltd.",
+            'invoice_terms' => "Payment due within the agreed credit period. Please quote the invoice number on all remittances.\nCheques to be drawn in favour of Scientific Instruments (Pvt) Ltd.",
             'default_payment_terms_days' => 30,
             'default_quotation_validity_days' => 60,
             'allow_negative_stock' => false,

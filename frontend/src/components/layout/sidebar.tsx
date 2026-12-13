@@ -56,7 +56,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate }: { collapsed: boolea
         </div>
         {!collapsed && (
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">MediCore BMS</p>
+            <p className="truncate text-sm font-semibold text-white">Scientific Instruments</p>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Demo environment</p>
           </div>
         )}

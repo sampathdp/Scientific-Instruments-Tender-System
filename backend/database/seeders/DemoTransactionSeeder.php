@@ -396,7 +396,7 @@ class DemoTransactionSeeder extends Seeder
             ])->all();
             $d = $this->svc(Services\DeliveryService::class)->create($po, [
                 'scheduled_date' => $this->d($qd, 38)->toDateString(), 'requires_installation' => $install,
-                'recipient_name' => null, 'vehicle_no' => 'WP '.['LH', 'KB', 'PD'][mt_rand(0, 2)].'-'.mt_rand(1000, 9999), 'driver_name' => ['Nuwan', 'Chathura', 'Ajith'][mt_rand(0, 2)].' (MediCore Logistics)',
+                'recipient_name' => null, 'vehicle_no' => 'WP '.['LH', 'KB', 'PD'][mt_rand(0, 2)].'-'.mt_rand(1000, 9999), 'driver_name' => ['Nuwan', 'Chathura', 'Ajith'][mt_rand(0, 2)].' (Scientific Instruments Logistics)',
                 'items' => $items,
             ]);
             $this->state[$key]['d1'] = $d->id;

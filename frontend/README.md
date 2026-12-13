@@ -1,6 +1,6 @@
-# MediCore BMS – frontend (DEMO)
+# Scientific Instruments BMS – frontend (DEMO)
 
-Next.js 15 App Router client for the MediCore demo system. See the [project README](../README.md) for setup,
+Next.js 15 App Router client for the Scientific Instruments demo system. See the [project README](../README.md) for setup,
 demo accounts and documentation.
 
 ```bash

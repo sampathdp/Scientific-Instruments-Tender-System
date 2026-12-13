@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: MediCore BMS API (DEMO)
+  title: Scientific Instruments BMS API (DEMO)
   version: "1.0.0"
   description: |
-    REST API of the MediCore Medical Solutions demo system. Authentication is Laravel Sanctum SPA cookie
+    REST API of the Scientific Instruments (Pvt) Ltd demo system. Authentication is Laravel Sanctum SPA cookie
     authentication: GET /sanctum/csrf-cookie, then POST /api/v1/auth/login with the X-XSRF-TOKEN header.
     Every route other than login requires an authenticated, active user; `x-permission` lists the permission
     enforced by route middleware (some routes additionally check permissions or record state in the controller).
