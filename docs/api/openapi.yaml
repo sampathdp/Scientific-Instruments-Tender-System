@@ -1,0 +1,1470 @@
+openapi: 3.0.3
+info:
+  title: MediCore BMS API (DEMO)
+  version: "1.0.0"
+  description: |
+    REST API of the MediCore Medical Solutions demo system. Authentication is Laravel Sanctum SPA cookie
+    authentication: GET /sanctum/csrf-cookie, then POST /api/v1/auth/login with the X-XSRF-TOKEN header.
+    Every route other than login requires an authenticated, active user; `x-permission` lists the permission
+    enforced by route middleware (some routes additionally check permissions or record state in the controller).
+    Errors: 401 unauthenticated, 403 forbidden, 404 not found, 419 CSRF token mismatch, 422 validation or
+    business-rule violation ({message, errors}), 429 rate limited.
+servers:
+  - url: http://localhost:3000
+    description: Through the Next.js proxy (recommended for browsers)
+  - url: http://localhost:8000
+    description: Laravel directly (send Referer/Origin http://localhost:3000 for cookie auth)
+components:
+  securitySchemes:
+    sanctumCookie: { type: apiKey, in: cookie, name: medicore-bms-session }
+  schemas:
+    Error: { type: object, properties: { message: { type: string }, errors: { type: object, additionalProperties: { type: array, items: { type: string } } } } }
+  responses:
+    Unauthorized: { description: Not signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: Missing permission, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unprocessable: { description: Validation or business-rule error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+security:
+  - sanctumCookie: []
+paths:
+  /api/v1/activity-logs:
+    get:
+      tags: ["Activity Logs"]
+      summary: "ActivityLogController@index"
+      operationId: "get_activity_logs"
+      x-permission: "activity_logs.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/attachments/{attachment}:
+    delete:
+      tags: ["Attachments"]
+      summary: "AttachmentController@destroy"
+      operationId: "delete_attachments_attachment_"
+      parameters:
+        - { name: attachment, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/attachments/{attachment}/download:
+    get:
+      tags: ["Attachments"]
+      summary: "AttachmentController@download"
+      operationId: "get_attachments_attachment_download"
+      parameters:
+        - { name: attachment, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/attachments/{type}/{id}:
+    get:
+      tags: ["Attachments"]
+      summary: "AttachmentController@index"
+      operationId: "get_attachments_type_id_"
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Attachments"]
+      summary: "AttachmentController@store"
+      operationId: "post_attachments_type_id_"
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/auth/login:
+    post:
+      tags: ["Auth"]
+      summary: "AuthController@login"
+      operationId: "post_auth_login"
+      security: []
+      responses:
+        "200": { description: OK }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/auth/logout:
+    post:
+      tags: ["Auth"]
+      summary: "AuthController@logout"
+      operationId: "post_auth_logout"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/auth/me:
+    get:
+      tags: ["Auth"]
+      summary: "AuthController@me"
+      operationId: "get_auth_me"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/categories:
+    get:
+      tags: ["Categories"]
+      summary: "CategoryController@index"
+      operationId: "get_categories"
+      x-permission: "products.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Categories"]
+      summary: "CategoryController@store"
+      operationId: "post_categories"
+      x-permission: "products.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/customers:
+    get:
+      tags: ["Customers"]
+      summary: "CustomerController@index"
+      operationId: "get_customers"
+      x-permission: "customers.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Customers"]
+      summary: "CustomerController@store"
+      operationId: "post_customers"
+      x-permission: "customers.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/customers/{customer}:
+    get:
+      tags: ["Customers"]
+      summary: "CustomerController@show"
+      operationId: "get_customers_customer_"
+      x-permission: "customers.view"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Customers"]
+      summary: "CustomerController@update"
+      operationId: "put_customers_customer_"
+      x-permission: "customers.manage"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      tags: ["Customers"]
+      summary: "CustomerController@destroy"
+      operationId: "delete_customers_customer_"
+      x-permission: "customers.manage"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/customers/{customer}/addresses:
+    post:
+      tags: ["Customers"]
+      summary: "CustomerController@storeAddress"
+      operationId: "post_customers_customer_addresses"
+      x-permission: "customers.manage"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/customers/{customer}/addresses/{address}:
+    delete:
+      tags: ["Customers"]
+      summary: "CustomerController@destroyAddress"
+      operationId: "delete_customers_customer_addresses_address_"
+      x-permission: "customers.manage"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+        - { name: address, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/customers/{customer}/contacts:
+    post:
+      tags: ["Customers"]
+      summary: "CustomerController@storeContact"
+      operationId: "post_customers_customer_contacts"
+      x-permission: "customers.manage"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/customers/{customer}/contacts/{contact}:
+    delete:
+      tags: ["Customers"]
+      summary: "CustomerController@destroyContact"
+      operationId: "delete_customers_customer_contacts_contact_"
+      x-permission: "customers.manage"
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+        - { name: contact, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/dashboard:
+    get:
+      tags: ["Dashboard"]
+      summary: "DashboardController"
+      operationId: "get_dashboard"
+      x-permission: "dashboard.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/deliveries:
+    get:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@index"
+      operationId: "get_deliveries"
+      x-permission: "deliveries.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@store"
+      operationId: "post_deliveries"
+      x-permission: "deliveries.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/deliveries/{delivery}:
+    get:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@show"
+      operationId: "get_deliveries_delivery_"
+      x-permission: "deliveries.view"
+      parameters:
+        - { name: delivery, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/deliveries/{delivery}/installations:
+    post:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@scheduleInstallation"
+      operationId: "post_deliveries_delivery_installations"
+      x-permission: "deliveries.manage"
+      parameters:
+        - { name: delivery, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/deliveries/{delivery}/installations/{installation}/complete:
+    post:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@completeInstallation"
+      operationId: "post_deliveries_delivery_installations_installation_complete"
+      x-permission: "deliveries.manage"
+      parameters:
+        - { name: delivery, in: path, required: true, schema: { type: string } }
+        - { name: installation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/deliveries/{delivery}/pdf:
+    get:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@pdf"
+      operationId: "get_deliveries_delivery_pdf"
+      x-permission: "deliveries.view"
+      parameters:
+        - { name: delivery, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/deliveries/{delivery}/{action}:
+    post:
+      tags: ["Deliveries"]
+      summary: "DeliveryController@action"
+      operationId: "post_deliveries_delivery_action_"
+      x-permission: "deliveries.manage"
+      parameters:
+        - { name: delivery, in: path, required: true, schema: { type: string } }
+        - { name: action, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/inventory/adjustments:
+    post:
+      tags: ["Inventory"]
+      summary: "InventoryController@adjust"
+      operationId: "post_inventory_adjustments"
+      x-permission: "inventory.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/inventory/allocations:
+    get:
+      tags: ["Inventory"]
+      summary: "InventoryController@allocations"
+      operationId: "get_inventory_allocations"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/inventory/goods-receipts:
+    get:
+      tags: ["Inventory"]
+      summary: "PurchasingController@goodsReceipts"
+      operationId: "get_inventory_goods_receipts"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/inventory/goods-receipts/{goodsReceipt}:
+    get:
+      tags: ["Inventory"]
+      summary: "PurchasingController@showGoodsReceipt"
+      operationId: "get_inventory_goods_receipts_goodsReceipt_"
+      x-permission: "inventory.view"
+      parameters:
+        - { name: goodsReceipt, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/inventory/locations:
+    get:
+      tags: ["Inventory"]
+      summary: "InventoryController@locations"
+      operationId: "get_inventory_locations"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Inventory"]
+      summary: "InventoryController@storeLocation"
+      operationId: "post_inventory_locations"
+      x-permission: "inventory.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/inventory/movements:
+    get:
+      tags: ["Inventory"]
+      summary: "InventoryController@movements"
+      operationId: "get_inventory_movements"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/inventory/serials:
+    get:
+      tags: ["Inventory"]
+      summary: "InventoryController@serials"
+      operationId: "get_inventory_serials"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/inventory/stock:
+    get:
+      tags: ["Inventory"]
+      summary: "InventoryController@stock"
+      operationId: "get_inventory_stock"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/inventory/summary:
+    get:
+      tags: ["Inventory"]
+      summary: "InventoryController@summary"
+      operationId: "get_inventory_summary"
+      x-permission: "inventory.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/invoices:
+    get:
+      tags: ["Invoices"]
+      summary: "InvoiceController@index"
+      operationId: "get_invoices"
+      x-permission: "invoices.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Invoices"]
+      summary: "InvoiceController@store"
+      operationId: "post_invoices"
+      x-permission: "invoices.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/invoices/{invoice}:
+    get:
+      tags: ["Invoices"]
+      summary: "InvoiceController@show"
+      operationId: "get_invoices_invoice_"
+      x-permission: "invoices.view"
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/invoices/{invoice}/cancel:
+    post:
+      tags: ["Invoices"]
+      summary: "InvoiceController@cancel"
+      operationId: "post_invoices_invoice_cancel"
+      x-permission: "invoices.issue"
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/invoices/{invoice}/credit-notes:
+    post:
+      tags: ["Invoices"]
+      summary: "InvoiceController@creditNote"
+      operationId: "post_invoices_invoice_credit_notes"
+      x-permission: "credit_notes.manage"
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/invoices/{invoice}/issue:
+    post:
+      tags: ["Invoices"]
+      summary: "InvoiceController@issue"
+      operationId: "post_invoices_invoice_issue"
+      x-permission: "invoices.issue"
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/invoices/{invoice}/pdf:
+    get:
+      tags: ["Invoices"]
+      summary: "InvoiceController@pdf"
+      operationId: "get_invoices_invoice_pdf"
+      x-permission: "invoices.view"
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/lookups/enums:
+    get:
+      tags: ["Lookups"]
+      summary: "LookupController@enums"
+      operationId: "get_lookups_enums"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/lookups/{type}:
+    get:
+      tags: ["Lookups"]
+      summary: "LookupController@options"
+      operationId: "get_lookups_type_"
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/notifications:
+    get:
+      tags: ["Notifications"]
+      summary: "NotificationController@index"
+      operationId: "get_notifications"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/notifications/read-all:
+    post:
+      tags: ["Notifications"]
+      summary: "NotificationController@markAllRead"
+      operationId: "post_notifications_read_all"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/notifications/{notification}/read:
+    post:
+      tags: ["Notifications"]
+      summary: "NotificationController@markRead"
+      operationId: "post_notifications_notification_read"
+      parameters:
+        - { name: notification, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/payments:
+    get:
+      tags: ["Payments"]
+      summary: "PaymentController@index"
+      operationId: "get_payments"
+      x-permission: "payments.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Payments"]
+      summary: "PaymentController@store"
+      operationId: "post_payments"
+      x-permission: "payments.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/payments/{payment}:
+    get:
+      tags: ["Payments"]
+      summary: "PaymentController@show"
+      operationId: "get_payments_payment_"
+      x-permission: "payments.view"
+      parameters:
+        - { name: payment, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/payments/{payment}/receipt:
+    get:
+      tags: ["Payments"]
+      summary: "PaymentController@receipt"
+      operationId: "get_payments_payment_receipt"
+      x-permission: "payments.view"
+      parameters:
+        - { name: payment, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/products:
+    get:
+      tags: ["Products"]
+      summary: "ProductController@index"
+      operationId: "get_products"
+      x-permission: "products.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Products"]
+      summary: "ProductController@store"
+      operationId: "post_products"
+      x-permission: "products.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/products/{product}:
+    get:
+      tags: ["Products"]
+      summary: "ProductController@show"
+      operationId: "get_products_product_"
+      x-permission: "products.view"
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Products"]
+      summary: "ProductController@update"
+      operationId: "put_products_product_"
+      x-permission: "products.manage"
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      tags: ["Products"]
+      summary: "ProductController@destroy"
+      operationId: "delete_products_product_"
+      x-permission: "products.manage"
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/products/{product}/image:
+    get:
+      tags: ["Products"]
+      summary: "ProductController@image"
+      operationId: "get_products_product_image"
+      x-permission: "products.view"
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Products"]
+      summary: "ProductController@uploadImage"
+      operationId: "post_products_product_image"
+      x-permission: "products.manage"
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchase-orders:
+    get:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@index"
+      operationId: "get_purchase_orders"
+      x-permission: "purchase_orders.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@store"
+      operationId: "post_purchase_orders"
+      x-permission: "purchase_orders.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchase-orders/{purchaseOrder}:
+    get:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@show"
+      operationId: "get_purchase_orders_purchaseOrder_"
+      x-permission: "purchase_orders.view"
+      parameters:
+        - { name: purchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@update"
+      operationId: "put_purchase_orders_purchaseOrder_"
+      x-permission: "purchase_orders.manage"
+      parameters:
+        - { name: purchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchase-orders/{purchaseOrder}/adjustments:
+    post:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@adjustment"
+      operationId: "post_purchase_orders_purchaseOrder_adjustments"
+      x-permission: "purchase_orders.change_status"
+      parameters:
+        - { name: purchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchase-orders/{purchaseOrder}/allocations:
+    post:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@allocate"
+      operationId: "post_purchase_orders_purchaseOrder_allocations"
+      x-permission: "inventory.manage"
+      parameters:
+        - { name: purchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchase-orders/{purchaseOrder}/pdf:
+    get:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@pdf"
+      operationId: "get_purchase_orders_purchaseOrder_pdf"
+      x-permission: "purchase_orders.view"
+      parameters:
+        - { name: purchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchase-orders/{purchaseOrder}/status:
+    post:
+      tags: ["Purchase Orders"]
+      summary: "PurchaseOrderController@changeStatus"
+      operationId: "post_purchase_orders_purchaseOrder_status"
+      x-permission: "purchase_orders.change_status"
+      parameters:
+        - { name: purchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/purchase-requests:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@requests"
+      operationId: "get_purchasing_purchase_requests"
+      x-permission: "purchasing.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@storeRequest"
+      operationId: "post_purchasing_purchase_requests"
+      x-permission: "purchasing.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/purchase-requests/{purchaseRequest}:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@showRequest"
+      operationId: "get_purchasing_purchase_requests_purchaseRequest_"
+      x-permission: "purchasing.view"
+      parameters:
+        - { name: purchaseRequest, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchasing/supplier-invoices:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@supplierInvoices"
+      operationId: "get_purchasing_supplier_invoices"
+      x-permission: "purchasing.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@storeSupplierInvoice"
+      operationId: "post_purchasing_supplier_invoices"
+      x-permission: "supplier_payments.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/supplier-invoices/{supplierInvoice}:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@showSupplierInvoice"
+      operationId: "get_purchasing_supplier_invoices_supplierInvoice_"
+      x-permission: "purchasing.view"
+      parameters:
+        - { name: supplierInvoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchasing/supplier-invoices/{supplierInvoice}/payments:
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@paySupplierInvoice"
+      operationId: "post_purchasing_supplier_invoices_supplierInvoice_payments"
+      x-permission: "supplier_payments.manage"
+      parameters:
+        - { name: supplierInvoice, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/supplier-payments:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@supplierPayments"
+      operationId: "get_purchasing_supplier_payments"
+      x-permission: "purchasing.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchasing/supplier-purchase-orders:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@supplierOrders"
+      operationId: "get_purchasing_supplier_purchase_orders"
+      x-permission: "purchasing.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@storeSupplierOrder"
+      operationId: "post_purchasing_supplier_purchase_orders"
+      x-permission: "purchasing.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/supplier-purchase-orders/{supplierPurchaseOrder}:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@showSupplierOrder"
+      operationId: "get_purchasing_supplier_purchase_orders_supplierPurchaseOrder_"
+      x-permission: "purchasing.view"
+      parameters:
+        - { name: supplierPurchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchasing/supplier-purchase-orders/{supplierPurchaseOrder}/pdf:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@supplierOrderPdf"
+      operationId: "get_purchasing_supplier_purchase_orders_supplierPurchaseOrder_pdf"
+      x-permission: "purchasing.view"
+      parameters:
+        - { name: supplierPurchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchasing/supplier-purchase-orders/{supplierPurchaseOrder}/receive:
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@receive"
+      operationId: "post_purchasing_supplier_purchase_orders_supplierPurchaseOrder_receive"
+      x-permission: "inventory.receive"
+      parameters:
+        - { name: supplierPurchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/supplier-purchase-orders/{supplierPurchaseOrder}/status:
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@supplierOrderStatus"
+      operationId: "post_purchasing_supplier_purchase_orders_supplierPurchaseOrder_status"
+      x-permission: "purchasing.manage"
+      parameters:
+        - { name: supplierPurchaseOrder, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/supplier-quotations:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@supplierQuotations"
+      operationId: "get_purchasing_supplier_quotations"
+      x-permission: "purchasing.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@storeSupplierQuotation"
+      operationId: "post_purchasing_supplier_quotations"
+      x-permission: "purchasing.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/purchasing/supplier-quotations/{supplierQuotation}:
+    get:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@showSupplierQuotation"
+      operationId: "get_purchasing_supplier_quotations_supplierQuotation_"
+      x-permission: "purchasing.view"
+      parameters:
+        - { name: supplierQuotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/purchasing/supplier-quotations/{supplierQuotation}/decision:
+    post:
+      tags: ["Purchasing"]
+      summary: "PurchasingController@decideSupplierQuotation"
+      operationId: "post_purchasing_supplier_quotations_supplierQuotation_decision"
+      x-permission: "purchasing.manage"
+      parameters:
+        - { name: supplierQuotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/quotations:
+    get:
+      tags: ["Quotations"]
+      summary: "QuotationController@index"
+      operationId: "get_quotations"
+      x-permission: "quotations.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Quotations"]
+      summary: "QuotationController@store"
+      operationId: "post_quotations"
+      x-permission: "quotations.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/quotations/{quotation}:
+    get:
+      tags: ["Quotations"]
+      summary: "QuotationController@show"
+      operationId: "get_quotations_quotation_"
+      x-permission: "quotations.view"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Quotations"]
+      summary: "QuotationController@update"
+      operationId: "put_quotations_quotation_"
+      x-permission: "quotations.manage"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/quotations/{quotation}/approval/{action}:
+    post:
+      tags: ["Quotations"]
+      summary: "QuotationController@approval"
+      operationId: "post_quotations_quotation_approval_action_"
+      x-permission: "quotations.approve"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+        - { name: action, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/quotations/{quotation}/convert:
+    post:
+      tags: ["Quotations"]
+      summary: "QuotationController@convert"
+      operationId: "post_quotations_quotation_convert"
+      x-permission: "purchase_orders.manage"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/quotations/{quotation}/duplicate:
+    post:
+      tags: ["Quotations"]
+      summary: "QuotationController@duplicate"
+      operationId: "post_quotations_quotation_duplicate"
+      x-permission: "quotations.manage"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/quotations/{quotation}/pdf:
+    get:
+      tags: ["Quotations"]
+      summary: "QuotationController@pdf"
+      operationId: "get_quotations_quotation_pdf"
+      x-permission: "quotations.view"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/quotations/{quotation}/revisions/{revision}:
+    get:
+      tags: ["Quotations"]
+      summary: "QuotationController@revision"
+      operationId: "get_quotations_quotation_revisions_revision_"
+      x-permission: "quotations.view"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+        - { name: revision, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/quotations/{quotation}/{action}:
+    post:
+      tags: ["Quotations"]
+      summary: "QuotationController@action"
+      operationId: "post_quotations_quotation_action_"
+      x-permission: "quotations.manage"
+      parameters:
+        - { name: quotation, in: path, required: true, schema: { type: string } }
+        - { name: action, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/reports:
+    get:
+      tags: ["Reports"]
+      summary: "ReportController@index"
+      operationId: "get_reports"
+      x-permission: "reports.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/reports/{key}:
+    get:
+      tags: ["Reports"]
+      summary: "ReportController@show"
+      operationId: "get_reports_key_"
+      x-permission: "reports.view"
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/reports/{key}/csv:
+    get:
+      tags: ["Reports"]
+      summary: "ReportController@csv"
+      operationId: "get_reports_key_csv"
+      x-permission: "reports.view"
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/reports/{key}/pdf:
+    get:
+      tags: ["Reports"]
+      summary: "ReportController@pdf"
+      operationId: "get_reports_key_pdf"
+      x-permission: "reports.view"
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/roles:
+    get:
+      tags: ["Roles"]
+      summary: "RoleController@index"
+      operationId: "get_roles"
+      x-permission: "users.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/roles/{role}/permissions:
+    put:
+      tags: ["Roles"]
+      summary: "RoleController@updatePermissions"
+      operationId: "put_roles_role_permissions"
+      x-permission: "users.manage"
+      parameters:
+        - { name: role, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/search:
+    get:
+      tags: ["Search"]
+      summary: "SearchController"
+      operationId: "get_search"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/services:
+    get:
+      tags: ["Services"]
+      summary: "ServiceController@index"
+      operationId: "get_services"
+      x-permission: "products.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Services"]
+      summary: "ServiceController@store"
+      operationId: "post_services"
+      x-permission: "products.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/services/{service}:
+    get:
+      tags: ["Services"]
+      summary: "ServiceController@show"
+      operationId: "get_services_service_"
+      x-permission: "products.view"
+      parameters:
+        - { name: service, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Services"]
+      summary: "ServiceController@update"
+      operationId: "put_services_service_"
+      x-permission: "products.manage"
+      parameters:
+        - { name: service, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      tags: ["Services"]
+      summary: "ServiceController@destroy"
+      operationId: "delete_services_service_"
+      x-permission: "products.manage"
+      parameters:
+        - { name: service, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/settings:
+    get:
+      tags: ["Settings"]
+      summary: "SettingsController@show"
+      operationId: "get_settings"
+      x-permission: "settings.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Settings"]
+      summary: "SettingsController@update"
+      operationId: "put_settings"
+      x-permission: "settings.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/settings/sequences/{sequence}:
+    put:
+      tags: ["Settings"]
+      summary: "SettingsController@updateSequence"
+      operationId: "put_settings_sequences_sequence_"
+      x-permission: "settings.manage"
+      parameters:
+        - { name: sequence, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/settings/tax-rates:
+    post:
+      tags: ["Settings"]
+      summary: "SettingsController@storeTaxRate"
+      operationId: "post_settings_tax_rates"
+      x-permission: "settings.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/settings/tax-rates/{taxRate}:
+    put:
+      tags: ["Settings"]
+      summary: "SettingsController@updateTaxRate"
+      operationId: "put_settings_tax_rates_taxRate_"
+      x-permission: "settings.manage"
+      parameters:
+        - { name: taxRate, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/suppliers:
+    get:
+      tags: ["Suppliers"]
+      summary: "SupplierController@index"
+      operationId: "get_suppliers"
+      x-permission: "suppliers.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Suppliers"]
+      summary: "SupplierController@store"
+      operationId: "post_suppliers"
+      x-permission: "suppliers.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/suppliers/{supplier}:
+    get:
+      tags: ["Suppliers"]
+      summary: "SupplierController@show"
+      operationId: "get_suppliers_supplier_"
+      x-permission: "suppliers.view"
+      parameters:
+        - { name: supplier, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Suppliers"]
+      summary: "SupplierController@update"
+      operationId: "put_suppliers_supplier_"
+      x-permission: "suppliers.manage"
+      parameters:
+        - { name: supplier, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      tags: ["Suppliers"]
+      summary: "SupplierController@destroy"
+      operationId: "delete_suppliers_supplier_"
+      x-permission: "suppliers.manage"
+      parameters:
+        - { name: supplier, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/tenders:
+    get:
+      tags: ["Tenders"]
+      summary: "TenderController@index"
+      operationId: "get_tenders"
+      x-permission: "tenders.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Tenders"]
+      summary: "TenderController@store"
+      operationId: "post_tenders"
+      x-permission: "tenders.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/tenders/pipeline:
+    get:
+      tags: ["Tenders"]
+      summary: "TenderController@pipeline"
+      operationId: "get_tenders_pipeline"
+      x-permission: "tenders.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/tenders/{tender}:
+    get:
+      tags: ["Tenders"]
+      summary: "TenderController@show"
+      operationId: "get_tenders_tender_"
+      x-permission: "tenders.view"
+      parameters:
+        - { name: tender, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Tenders"]
+      summary: "TenderController@update"
+      operationId: "put_tenders_tender_"
+      x-permission: "tenders.manage"
+      parameters:
+        - { name: tender, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/tenders/{tender}/status:
+    post:
+      tags: ["Tenders"]
+      summary: "TenderController@changeStatus"
+      operationId: "post_tenders_tender_status"
+      x-permission: "tenders.manage"
+      parameters:
+        - { name: tender, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/users:
+    get:
+      tags: ["Users"]
+      summary: "UserController@index"
+      operationId: "get_users"
+      x-permission: "users.view"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: ["Users"]
+      summary: "UserController@store"
+      operationId: "post_users"
+      x-permission: "users.manage"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/users/{user}:
+    get:
+      tags: ["Users"]
+      summary: "UserController@show"
+      operationId: "get_users_user_"
+      x-permission: "users.view"
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: ["Users"]
+      summary: "UserController@update"
+      operationId: "put_users_user_"
+      x-permission: "users.manage"
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }

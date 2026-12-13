@@ -1,0 +1,17 @@
+export type Permission =
+  | "dashboard.view"
+  | "customers.view" | "customers.manage"
+  | "suppliers.view" | "suppliers.manage"
+  | "products.view" | "products.manage"
+  | "tenders.view" | "tenders.manage"
+  | "quotations.view" | "quotations.manage" | "quotations.approve"
+  | "purchase_orders.view" | "purchase_orders.manage" | "purchase_orders.change_status"
+  | "purchasing.view" | "purchasing.manage" | "supplier_payments.manage"
+  | "inventory.view" | "inventory.receive" | "inventory.manage"
+  | "deliveries.view" | "deliveries.manage"
+  | "invoices.view" | "invoices.manage" | "invoices.issue" | "credit_notes.manage"
+  | "payments.view" | "payments.manage"
+  | "reports.view" | "reports.financial"
+  | "users.view" | "users.manage"
+  | "activity_logs.view"
+  | "settings.view" | "settings.manage";
