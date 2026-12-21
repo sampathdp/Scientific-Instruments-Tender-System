@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebounced, useLookup } from "@/lib/hooks";
@@ -20,10 +20,13 @@ interface Props {
   allowClear?: boolean;
   compact?: boolean;
   id?: string;
+  /** Shows a "create new" action under the list (e.g. quick-add a product). Receives the current search text. */
+  onCreate?: (term: string) => void;
+  createLabel?: string;
 }
 
 /** Searchable select backed by /api/v1/lookups/{type}. */
-export function LookupSelect({ type, value, onChange, params = {}, placeholder = "Select…", selectedLabel, disabled, invalid, allowClear, compact, id }: Props) {
+export function LookupSelect({ type, value, onChange, params = {}, placeholder = "Select…", selectedLabel, disabled, invalid, allowClear, compact, id, onCreate, createLabel }: Props) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [picked, setPicked] = useState<Option | null>(null);
@@ -97,6 +100,15 @@ export function LookupSelect({ type, value, onChange, params = {}, placeholder =
             );
           })}
         </div>
+        {onCreate && (
+          <button
+            type="button"
+            onClick={() => { const t = term.trim(); setOpen(false); setTerm(""); onCreate(t); }}
+            className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-sm font-medium text-teal-700 hover:bg-teal-50"
+          >
+            <Plus className="size-3.5" /> {createLabel ?? "Create new"}{term.trim() ? ` “${term.trim()}”` : ""}
+          </button>
+        )}
       </PopoverContent>
     </Popover>
   );

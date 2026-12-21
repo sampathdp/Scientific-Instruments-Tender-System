@@ -9,6 +9,8 @@ const backend = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Self-contained server bundle for the cPanel/Passenger deploy (.github/workflows/deploy.yml).
+  output: "standalone",
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backend}/api/:path*` },

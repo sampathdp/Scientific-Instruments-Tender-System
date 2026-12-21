@@ -8,6 +8,10 @@ export interface ExtraLineColumn<T> {
 }
 
 export function LinesTable<T extends SalesLine>({ lines, extra = [] }: { lines: T[]; extra?: ExtraLineColumn<T>[] }) {
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  // Sub-items sit under their main line. Where sub-items are priced separately the main line shows their sum.
+  const childSum = (id: string) => lines.filter((c) => c.parent_id === id).reduce((a, c) => a + Number(c.line_total), 0);
+  let n = 0;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -24,21 +28,27 @@ export function LinesTable<T extends SalesLine>({ lines, extra = [] }: { lines: 
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {lines.map((l, i) => (
-            <tr key={l.id}>
-              <td className="px-3 py-2 text-slate-400">{i + 1}</td>
-              <td className="px-3 py-2">
-                <p className="text-slate-900">{l.description}</p>
-                <p className="text-xs text-slate-500">{l.item_code} · {l.item_type === "service" ? "Service" : "Product"}</p>
+          {lines.map((l) => {
+            const parent = l.parent_id ? byId.get(l.parent_id) : undefined;
+            const included = !!parent && parent.pricing_mode !== "itemized";
+            const heading = !parent && l.pricing_mode === "itemized" && lines.some((c) => c.parent_id === l.id);
+            if (!parent) n += 1;
+            return (
+            <tr key={l.id} className={parent ? "bg-slate-50/50" : undefined}>
+              <td className="px-3 py-2 text-slate-400">{parent ? "" : n}</td>
+              <td className={parent ? "py-2 pl-8 pr-3" : "px-3 py-2"}>
+                <p className="whitespace-pre-line text-slate-900">{parent ? "↳ " : ""}{l.description}</p>
+                <p className="text-xs text-slate-500">{[l.item_code, l.item_type === "service" ? "Service" : l.item_type === "custom" ? "Custom" : "Product"].filter(Boolean).join(" · ")}</p>
               </td>
               <td className="px-3 py-2 text-right tabular">{qty(l.quantity)} {l.unit}</td>
-              <td className="px-3 py-2 text-right tabular">{money(l.unit_price)}</td>
-              <td className="px-3 py-2 text-right tabular">{Number(l.discount_percent) ? percent(l.discount_percent) : "—"}</td>
-              <td className="px-3 py-2 text-right tabular">{percent(l.tax_rate)}</td>
-              <td className="px-3 py-2 text-right font-medium tabular">{money(l.line_total)}</td>
+              <td className="px-3 py-2 text-right tabular">{included ? <span className="text-xs italic text-slate-400">Price included</span> : heading ? <span className="text-xs italic text-slate-400">Sum of sub-items</span> : money(l.unit_price)}</td>
+              <td className="px-3 py-2 text-right tabular">{!included && !heading && Number(l.discount_percent) ? percent(l.discount_percent) : "—"}</td>
+              <td className="px-3 py-2 text-right tabular">{included || heading ? "—" : percent(l.tax_rate)}</td>
+              <td className="px-3 py-2 text-right font-medium tabular">{included ? <span className="font-normal text-slate-400">Included</span> : money(heading ? childSum(l.id) : l.line_total)}</td>
               {extra.map((e) => <td key={e.header} className="px-3 py-2 text-right tabular">{e.cell(l)}</td>)}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

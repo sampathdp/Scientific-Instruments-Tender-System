@@ -4,11 +4,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Controller, useForm, useWatch, type Control, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { LineItemsEditor, emptyLine, lineFromExisting, linesPayload, type SalesFormBase } from "@/components/forms/line-items-editor";
+import { LineItemsEditor, emptyLine, linesFromExisting, linesPayload, type SalesFormBase } from "@/components/forms/line-items-editor";
 import { LookupSelect } from "@/components/forms/lookup-select";
+import { QuickAddCustomer } from "@/components/forms/quick-add-customer";
 import { docDiscount, linesSchema } from "@/components/forms/sales-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +29,9 @@ const schema = z.object({
   expiry_date: z.string(),
   submission_deadline: z.string(),
   discount_percent: docDiscount,
+  make: z.string().max(150),
+  availability: z.string().max(255),
+  warranty: z.string().max(100),
   terms: z.string().max(5000),
   internal_notes: z.string().max(5000),
   items: linesSchema,
@@ -49,21 +54,23 @@ export function QuotationForm({ quotation, initial }: Props) {
           customer_id: quotation.customer_id, contact_id: quotation.contact_id ?? "", tender_id: quotation.tender_id ?? "",
           salesperson_id: quotation.salesperson_id ?? "", quotation_date: inputDate(quotation.quotation_date), expiry_date: inputDate(quotation.expiry_date),
           submission_deadline: inputDateTime(quotation.submission_deadline), discount_percent: String(Number(quotation.discount_percent ?? 0)),
-          terms: quotation.terms ?? "", internal_notes: quotation.internal_notes ?? "", items: (quotation.items ?? []).map(lineFromExisting),
+          make: quotation.make ?? "", availability: quotation.availability ?? "", warranty: quotation.warranty ?? "",
+          terms: quotation.terms ?? "", internal_notes: quotation.internal_notes ?? "", items: linesFromExisting(quotation.items ?? []),
         }
       : {
           customer_id: initial?.customer_id ?? "", contact_id: "", tender_id: initial?.tender_id ?? "", salesperson_id: "",
-          quotation_date: today(), expiry_date: daysFromToday(90), submission_deadline: "", discount_percent: "0", terms: "", internal_notes: "",
+          quotation_date: today(), expiry_date: daysFromToday(90), submission_deadline: "", discount_percent: "0", make: "", availability: "", warranty: "", terms: "", internal_notes: "",
           items: [emptyLine()],
         },
   });
   const customerId = useWatch({ control, name: "customer_id" });
+  const [newCustomer, setNewCustomer] = useState<string | undefined>();
 
   const onSubmit = async (v: Values) => {
     const payload = {
       customer_id: v.customer_id, contact_id: v.contact_id || null, tender_id: v.tender_id || null, salesperson_id: v.salesperson_id || null,
       quotation_date: v.quotation_date, expiry_date: v.expiry_date || null, submission_deadline: v.submission_deadline ? colomboDateTime(v.submission_deadline) : null,
-      discount_percent: v.discount_percent || "0", terms: v.terms || null, internal_notes: v.internal_notes || null, items: linesPayload(v.items),
+      discount_percent: v.discount_percent || "0", make: v.make || null, availability: v.availability || null, warranty: v.warranty || null, terms: v.terms || null, internal_notes: v.internal_notes || null, items: linesPayload(v.items),
     };
     try {
       const res = quotation
@@ -89,8 +96,15 @@ export function QuotationForm({ quotation, initial }: Props) {
           <div className="space-y-1.5">
             <Label>Customer <span className="text-red-600">*</span></Label>
             <Controller control={control} name="customer_id" render={({ field }) => (
-              <LookupSelect type="customers" value={field.value || null} selectedLabel={quotation?.customer?.name ?? initial?.customer_label}
-                onChange={(v) => { field.onChange(v ?? ""); setValue("contact_id", ""); setValue("tender_id", ""); }} invalid={!!err("customer_id")} placeholder="Select customer…" disabled={!!quotation} />
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <LookupSelect type="customers" value={field.value || null} selectedLabel={quotation?.customer?.name ?? initial?.customer_label ?? newCustomer}
+                    onChange={(v) => { field.onChange(v ?? ""); setValue("contact_id", ""); setValue("tender_id", ""); }} invalid={!!err("customer_id")} placeholder="Select customer…" disabled={!!quotation} />
+                </div>
+                {!quotation && (
+                  <QuickAddCustomer onCreated={(o) => { setNewCustomer(o.label); field.onChange(String(o.value)); setValue("contact_id", ""); setValue("tender_id", ""); }} />
+                )}
+              </div>
             )} />
             {err("customer_id") && <p className="text-xs text-red-600">{err("customer_id")}</p>}
           </div>
@@ -133,6 +147,18 @@ export function QuotationForm({ quotation, initial }: Props) {
             <Label htmlFor="discount_percent">Document discount %</Label>
             <Input id="discount_percent" inputMode="decimal" {...register("discount_percent")} aria-invalid={!!err("discount_percent")} />
             {err("discount_percent") && <p className="text-xs text-red-600">{err("discount_percent")}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="make">Make (printed)</Label>
+            <Input id="make" {...register("make")} placeholder="e.g. Sykam GmbH / Germany" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="availability">Availability (printed)</Label>
+            <Input id="availability" {...register("availability")} placeholder="e.g. Import and Supply (Within 08-12 weeks) - From the receipt of the purchase order" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="warranty">Warranty (printed)</Label>
+            <Input id="warranty" {...register("warranty")} placeholder="e.g. 03 Years" />
           </div>
         </CardContent>
       </Card>

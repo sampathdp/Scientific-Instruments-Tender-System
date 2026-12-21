@@ -41,9 +41,7 @@ class PurchaseOrderService
             $po->save();
 
             $rows = $this->lines->build($data['items'], (string) ($po->discount_percent ?? '0'));
-            foreach ($rows as $row) {
-                $po->items()->create($row);
-            }
+            $this->lines->persist($po->items(), $rows);
             $po->forceFill(LineCalculator::totals($rows))->save();
             $po->statusHistory()->create(['to_status' => 'pending', 'note' => 'Created', 'changed_by' => Auth::id()]);
             $this->audit->log('created', 'purchase_orders', $po, "Purchase order {$po->number} created");

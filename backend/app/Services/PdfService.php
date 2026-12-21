@@ -20,7 +20,7 @@ class PdfService
 {
     public function quotation(Quotation $q, bool $download = false): Response
     {
-        $q->load('customer', 'contact', 'tender', 'salesperson', 'items');
+        $q->load('customer', 'contact', 'tender', 'salesperson', 'items.product');
 
         return $this->render('pdf.quotation', ['doc' => $q, 'title' => 'QUOTATION'], $q->displayNumber(), $download);
     }

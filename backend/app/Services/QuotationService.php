@@ -29,7 +29,7 @@ class QuotationService
 
     private const HEADER_FIELDS = [
         'customer_id', 'tender_id', 'contact_id', 'quotation_date', 'submission_deadline', 'expiry_date',
-        'salesperson_id', 'currency', 'discount_percent', 'terms', 'internal_notes',
+        'salesperson_id', 'currency', 'discount_percent', 'terms', 'internal_notes', 'make', 'availability', 'warranty',
     ];
 
     public function create(array $data): Quotation
@@ -95,12 +95,7 @@ class QuotationService
             $copy->created_by = Auth::id();
             $copy->save();
 
-            $items = $source->items->map(fn ($i) => [
-                'item_type' => $i->item_type, 'product_id' => $i->product_id, 'service_id' => $i->service_id,
-                'description' => $i->description, 'quantity' => $i->quantity, 'unit_price' => $i->unit_price,
-                'discount_percent' => $i->discount_percent, 'tax_rate_id' => $i->tax_rate_id,
-            ])->all();
-            $this->syncItems($copy, $items);
+            $this->syncItems($copy, $this->lines->inputFromItems($source->items));
             $this->audit->log('duplicated', 'quotations', $copy, "Duplicated from {$source->number}");
 
             return $copy;
@@ -267,9 +262,12 @@ class QuotationService
             }
             $po->save();
 
+            // Parents are created before their children (sort_order), so parent ids can be remapped as we go.
+            $poItemIds = [];
             foreach ($quotation->items as $item) {
-                $po->items()->create(Arr::except($item->getAttributes(), ['id', 'quotation_id', 'created_at', 'updated_at'])
-                    + ['quotation_item_id' => $item->id]);
+                $attrs = Arr::except($item->getAttributes(), ['id', 'quotation_id', 'created_at', 'updated_at']);
+                $attrs['parent_id'] = $item->parent_id ? ($poItemIds[$item->parent_id] ?? null) : null;
+                $poItemIds[$item->id] = $po->items()->create($attrs + ['quotation_item_id' => $item->id])->id;
             }
             $po->statusHistory()->create(['to_status' => 'pending', 'note' => "Converted from {$quotation->displayNumber()}", 'changed_by' => Auth::id()]);
 
@@ -286,10 +284,8 @@ class QuotationService
     {
         $rows = $this->lines->build($items, (string) ($quotation->discount_percent ?? '0'));
         $quotation->items()->delete();
-        foreach ($rows as $row) {
-            $quotation->items()->create($row);
-        }
-        $quotation->forceFill(Arr::except(LineCalculator::totals($rows), []))->save();
+        $this->lines->persist($quotation->items(), $rows);
+        $quotation->forceFill(LineCalculator::totals($rows))->save();
     }
 
     private function snapshot(Quotation $quotation, string $reason): void

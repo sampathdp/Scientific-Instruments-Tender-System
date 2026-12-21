@@ -204,3 +204,41 @@ it('does not issue stock beyond what is available', function () {
     test()->postJson("/api/v1/deliveries/{$delivery['id']}/dispatch")->assertStatus(422);
     expect(app(InventoryService::class)->available($product, InventoryLocation::default()))->toBe('3.00');
 });
+
+it('prices sub-items per the parent pricing mode and carries them to the purchase order', function () {
+    $p = plainProduct();
+    $custId = Customer::query()->orderBy('code')->value('id');
+    $child = ['item_type' => 'product', 'product_id' => $p->id, 'quantity' => 2, 'unit_price' => 100];
+
+    $q = test()->postJson('/api/v1/quotations', ['customer_id' => $custId, 'items' => [
+        // single price: children are included (price 0)
+        ['item_type' => 'custom', 'description' => "Kit A\nwith extras", 'quantity' => 1, 'unit_price' => 500, 'pricing_mode' => 'own', 'children' => [$child]],
+        // itemized: parent is a heading, children carry the price
+        ['item_type' => 'custom', 'description' => 'Kit B', 'quantity' => 1, 'unit_price' => 999, 'pricing_mode' => 'itemized', 'children' => [$child, $child]],
+    ]])->assertCreated()->json('data');
+
+    $items = collect(test()->getJson("/api/v1/quotations/{$q['id']}")->assertOk()->json('data.items'));
+    expect($items)->toHaveCount(5)
+        ->and($q['subtotal'])->toBe('900.00') // 500 + 0 + 0 + 200 + 200
+        ->and($items[0]['description'])->toBe("Kit A\nwith extras")
+        ->and($items[1]['parent_id'])->toBe($items[0]['id'])->and($items[1]['unit_price'])->toBe('0.00')
+        ->and($items[2]['pricing_mode'])->toBe('itemized')->and($items[2]['unit_price'])->toBe('0.00')
+        ->and($items[3]['unit_price'])->toBe('100.00');
+
+    approveQuotation($q['id']);
+    $po = test()->postJson("/api/v1/quotations/{$q['id']}/convert", ['customer_po_number' => 'SUB/'.uniqid()])->assertCreated()->json('data');
+    $poItems = PurchaseOrder::with('items')->findOrFail($po['id'])->items;
+    expect($poItems)->toHaveCount(5)->and($poItems[1]->parent_id)->toBe($poItems[0]->id)->and($poItems[4]->parent_id)->toBe($poItems[2]->id);
+});
+
+it('renders sub-items on the quotation and purchase order PDFs', function () {
+    $p = plainProduct();
+    $q = test()->postJson('/api/v1/quotations', ['customer_id' => Customer::query()->orderBy('code')->value('id'), 'items' => [
+        ['item_type' => 'custom', 'description' => 'Kit A', 'quantity' => 1, 'unit_price' => 500, 'children' => [['item_type' => 'product', 'product_id' => $p->id, 'quantity' => 2]]],
+    ]])->assertCreated()->json('data');
+
+    $html = view('pdf.partials.sales-lines', ['items' => Quotation::with('items')->find($q['id'])->items, 'doc' => Quotation::find($q['id']), 'currency' => 'LKR'])->render();
+    expect($html)->toContain('Kit A')->and($html)->toContain('Price included');
+
+    test()->get("/api/v1/quotations/{$q['id']}/pdf")->assertOk();
+});

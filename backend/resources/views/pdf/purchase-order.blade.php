@@ -21,10 +21,30 @@
 <table class="items">
     <thead><tr><th>#</th><th>Code</th><th>Description</th><th class="r">Ordered</th><th class="r">Delivered</th><th class="r">Invoiced</th><th class="r">Unit Price</th><th class="r">Amount</th></tr></thead>
     <tbody>
-    @foreach($doc->items as $i => $item)
-        <tr><td>{{ $i + 1 }}</td><td>{{ $item->item_code }}</td><td>{{ $item->description }}</td>
+    @php
+        $items = $doc->items;
+        $byId = $items->keyBy("id");
+        $n = 0;
+    @endphp
+    @foreach($items as $item)
+        @php
+            $parent = $item->parent_id ? $byId->get($item->parent_id) : null;
+            $included = $parent && $parent->pricing_mode !== "itemized";
+            $heading = ! $parent && $item->pricing_mode === "itemized" && $items->contains("parent_id", $item->id);
+            if (! $parent) { $n++; }
+            $amount = $heading ? $items->where("parent_id", $item->id)->sum(fn ($c) => (float) $c->line_total) : (float) $item->line_total;
+        @endphp
+        <tr @if($parent) style="font-size:9px"@endif><td>{{ $parent ? "" : $n }}</td><td>{{ $item->item_code }}</td>
+            <td @if($parent) style="padding-left:14px"@endif>@if($parent)<span class="muted">&ndash;</span> @endif{!! nl2br(e($item->description)) !!}</td>
             <td class="r">{{ (float) $item->quantity }}</td><td class="r">{{ (float) $item->delivered_quantity }}</td><td class="r">{{ (float) $item->invoiced_quantity }}</td>
-            <td class="r">{{ number_format((float) $item->unit_price, 2) }}</td><td class="r">{{ number_format((float) $item->line_total, 2) }}</td></tr>
+            @if($included)
+                <td class="r muted">Included</td><td class="r muted">Included</td>
+            @elseif($heading)
+                <td class="r muted">Sum of items below</td><td class="r">{{ number_format($amount, 2) }}</td>
+            @else
+                <td class="r">{{ number_format((float) $item->unit_price, 2) }}</td><td class="r">{{ number_format($amount, 2) }}</td>
+            @endif
+        </tr>
     @endforeach
     </tbody>
 </table>

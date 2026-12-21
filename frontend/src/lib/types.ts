@@ -58,7 +58,9 @@ export interface Attachment {
 
 export interface SalesLine {
   id: Id;
-  item_type: "product" | "service";
+  parent_id?: Id | null;
+  pricing_mode?: "own" | "itemized";
+  item_type: "product" | "service" | "custom";
   product_id: Id | null;
   service_id: Id | null;
   item_code: string | null;
@@ -112,6 +114,9 @@ export interface Quotation extends Totals {
   expiry_date: string | null;
   currency: string;
   cost_total?: Money;
+  make?: string | null;
+  availability?: string | null;
+  warranty?: string | null;
   terms: string | null;
   internal_notes: string | null;
   status: string;

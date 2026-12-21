@@ -4,12 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Controller, useForm, useWatch, type Control, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { PageHeader } from "@/components/data/page-header";
 import { RequirePermission } from "@/components/data/require-permission";
 import { LineItemsEditor, emptyLine, linesPayload, type SalesFormBase } from "@/components/forms/line-items-editor";
+import { QuickAddCustomer } from "@/components/forms/quick-add-customer";
 import { LookupSelect } from "@/components/forms/lookup-select";
 import { docDiscount, linesSchema } from "@/components/forms/sales-schemas";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,14 @@ function DirectPoForm() {
     },
   });
   const customerId = useWatch({ control, name: "customer_id" });
+  const [newCustomer, setNewCustomer] = useState<string | undefined>();
+  const pickCustomer = (v: string | null, meta: Record<string, unknown> | undefined, onChange: (v: string) => void) => {
+    onChange(v ?? "");
+    setValue("tender_id", "");
+    const m = (meta ?? {}) as { payment_terms_days?: number; delivery_address?: string };
+    if (m.payment_terms_days !== undefined) setValue("payment_terms_days", String(m.payment_terms_days));
+    if (m.delivery_address) setValue("delivery_address", m.delivery_address);
+  };
   const err = (k: keyof Values) => errors[k]?.message as string | undefined;
 
   const onSubmit = async (v: Values) => {
@@ -71,14 +81,13 @@ function DirectPoForm() {
           <div className="space-y-1.5">
             <Label>Customer <span className="text-red-600">*</span></Label>
             <Controller control={control} name="customer_id" render={({ field }) => (
-              <LookupSelect type="customers" value={field.value || null} invalid={!!err("customer_id")} placeholder="Select customer…"
-                onChange={(v, o) => {
-                  field.onChange(v ?? "");
-                  setValue("tender_id", "");
-                  const m = (o?.meta ?? {}) as { payment_terms_days?: number; delivery_address?: string };
-                  if (m.payment_terms_days !== undefined) setValue("payment_terms_days", String(m.payment_terms_days));
-                  if (m.delivery_address) setValue("delivery_address", m.delivery_address);
-                }} />
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <LookupSelect type="customers" value={field.value || null} selectedLabel={newCustomer} invalid={!!err("customer_id")} placeholder="Select customer…"
+                    onChange={(v, o) => pickCustomer(v, o?.meta, field.onChange)} />
+                </div>
+                <QuickAddCustomer onCreated={(o) => { setNewCustomer(o.label); pickCustomer(String(o.value), o.meta, field.onChange); }} />
+              </div>
             )} />
             {err("customer_id") && <p className="text-xs text-red-600">{err("customer_id")}</p>}
           </div>

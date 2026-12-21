@@ -27,6 +27,9 @@ class QuotationRequest extends FormRequest
             'salesperson_id' => ['nullable', 'string', 'exists:users,id'],
             'currency' => ['nullable', 'string', 'size:3'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'make' => ['nullable', 'string', 'max:150'],
+            'availability' => ['nullable', 'string', 'max:255'],
+            'warranty' => ['nullable', 'string', 'max:100'],
             'terms' => ['nullable', 'string', 'max:5000'],
             'internal_notes' => ['nullable', 'string', 'max:5000'],
         ] + $this->lineRules($creating);

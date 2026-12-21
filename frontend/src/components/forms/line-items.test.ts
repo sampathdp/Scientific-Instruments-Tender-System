@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateLines, newPurchaseLine } from "@/components/purchasing/purchase-lines";
-import { emptyLine, linesPayload } from "./line-items-editor";
+import { emptyLine, linesFromExisting, linesPayload } from "./line-items-editor";
 
 describe("sales line payload", () => {
   it("sends only identifiers and inputs, never client-side totals", () => {
@@ -14,6 +14,23 @@ describe("sales line payload", () => {
     const [payload] = linesPayload([{ ...emptyLine(), item_type: "service", service_id: "s1", unit_price: "" }]);
     expect(payload.unit_price).toBeNull();
     expect(payload.product_id).toBeNull();
+  });
+});
+
+describe("sub-items", () => {
+  it("nests sub-items with the pricing mode, and omits them for plain lines", () => {
+    const child = { ...emptyLine(), product_id: "p2", unit_price: "100" };
+    const [withKids] = linesPayload([{ ...emptyLine(), product_id: "p1", pricing_mode: "itemized", children: [child] }]);
+    expect(withKids.pricing_mode).toBe("itemized");
+    expect(withKids.children).toHaveLength(1);
+    expect(linesPayload([emptyLine()])[0]).not.toHaveProperty("children");
+  });
+  it("rebuilds the tree from flat parent_id lines", () => {
+    const base = { item_type: "product", product_id: "p", service_id: null, item_code: "X", description: "d", quantity: "1", unit: "Nos", unit_price: "1", discount_percent: "0", tax_rate: "0", line_subtotal: "1", discount_amount: "0", tax_amount: "0", line_total: "1" } as const;
+    const tree = linesFromExisting([{ ...base, id: "a", pricing_mode: "itemized" }, { ...base, id: "b", parent_id: "a" }, { ...base, id: "c" }]);
+    expect(tree).toHaveLength(2);
+    expect(tree[0].children).toHaveLength(1);
+    expect(tree[0].pricing_mode).toBe("itemized");
   });
 });
 
