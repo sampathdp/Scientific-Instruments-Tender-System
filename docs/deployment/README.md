@@ -19,10 +19,10 @@ CI builds one `release.zip`, uploads it next to the document root plus a one-sho
 swaps the code directories, runs `migrate --force`, rebuilds the config/route/event caches and deletes itself and the zip.
 Re-running it is safe; `storage/` and `.env` are never touched. The domain's PHP version (MultiPHP Manager, 8.3+) is kept.
 
-* Secrets: `FTP_HOST`, `FTP_USERNAME`, `FTP_PASSWORD`, `DEPLOY_TOKEN` (`openssl rand -hex 32`), `FIRST_ADMIN_PASSWORD` (first install).
+* Secrets: `FTP_HOST`, `FTP_USERNAME`, `FTP_PASSWORD`, `DEPLOY_TOKEN` (`openssl rand -hex 32`).
 * Variables: `SITE_URL`; optional `REMOTE_WEB_DIR` (default `public`), `APP_DIR_REL` (default `../bms/backend`), `FTP_VERIFY_CERT`.
-* First install: run the workflow manually with `first_install` and an admin email. It seeds roles/settings (never demo data)
-  and creates the super administrator; both refuse to run once a user exists.
+* First install: run the workflow manually with `first_install`. It seeds roles/settings (never demo data) and refuses to run once a user exists.
+  The workflow does not create an administrator; create the super admin separately.
 * `bms/backend/.env` must exist before the first deploy (`APP_URL` = the site URL, `SANCTUM_STATEFUL_DOMAINS` = the host).
   The config cache bakes it in: after editing it, deploy again or delete `bootstrap/cache/config.php`.
 * Dynamic pages (`/customers/[id]` ...) are pre-rendered once with the id `_`; `.htaccess` serves every real id from that

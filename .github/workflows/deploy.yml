@@ -15,7 +15,7 @@ name: Deploy to Production
 # the Laravel caches and deletes itself.
 #
 # Secrets:   FTP_HOST, FTP_USERNAME, FTP_PASSWORD, DEPLOY_TOKEN (any random string, >= 40 chars:
-#            openssl rand -hex 32), FIRST_ADMIN_PASSWORD (first install only, >= 12 chars)
+#            openssl rand -hex 32)
 # Variables: SITE_URL (https://scientific-instrument.codeplaystudios.com)
 #            REMOTE_WEB_DIR  document root relative to the FTP login folder   (default: public)
 #            APP_DIR_REL     Laravel folder relative to the document root     (default: ../bms/backend)
@@ -27,17 +27,9 @@ on:
   workflow_dispatch:
     inputs:
       first_install:
-        description: "First install: seed roles/settings and create the super administrator"
+        description: "First install: seed roles/settings"
         type: boolean
         default: false
-      admin_email:
-        description: "First install: email of the super administrator (password = secret FIRST_ADMIN_PASSWORD)"
-        type: string
-        default: ""
-      admin_name:
-        description: "First install: full name of that administrator"
-        type: string
-        default: "Super Admin"
 
 permissions:
   contents: read
@@ -282,18 +274,11 @@ jobs:
       - name: Install release on the server
         env:
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
-          ADMIN_PASSWORD: ${{ secrets.FIRST_ADMIN_PASSWORD }}
           FIRST_INSTALL: ${{ github.event_name == 'workflow_dispatch' && inputs.first_install }}
-          ADMIN_EMAIL: ${{ inputs.admin_email }}
-          ADMIN_NAME: ${{ inputs.admin_name }}
         run: |
           args=()
           if [ "$FIRST_INSTALL" = "true" ]; then
-            if [ -n "$ADMIN_EMAIL" ]; then
-              [ "${#ADMIN_PASSWORD}" -ge 12 ] || { echo "::error::Set the secret FIRST_ADMIN_PASSWORD (at least 12 characters)"; exit 1; }
-            fi
-            args+=(--data-urlencode "first_install=1" --data-urlencode "admin_email=$ADMIN_EMAIL" \
-                   --data-urlencode "admin_name=$ADMIN_NAME" --data-urlencode "admin_password=$ADMIN_PASSWORD")
+            args+=(--data-urlencode "first_install=1")
           fi
           out=$(curl -sS --proto '=https' --tlsv1.2 --max-time 900 -w $'\n%{http_code}' -X POST \
             -H "X-Deploy-Token: $DEPLOY_TOKEN" "${args[@]}" "${SITE_URL%/}/_deploy.php")
