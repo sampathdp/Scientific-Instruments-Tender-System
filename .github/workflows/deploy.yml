@@ -1,28 +1,25 @@
 name: Deploy to Production
 
-# Shared cPanel hosting, FTP only (no SSH). One domain serves both apps:
+# Shared cPanel hosting, no SSH. One domain, one origin:
 #
-#   https://SITE/            Next.js frontend  (cPanel "Setup Node.js App", app root REMOTE_APP_DIR/frontend)
-#   https://SITE/backend/    Laravel API       (public/ files in REMOTE_WEB_DIR/backend)
+#   <FTP login folder>/                the domain folder (the FTP account is locked to it)
+#   ├── public/                        document root: static Next.js export, laravel.php (API entry point),
+#   │                                  .htaccess (routes /api, /sanctum and /up to Laravel)
+#   ├── bms/backend/                   Laravel application, OUTSIDE the document root; backend/.env is created
+#   │                                  by hand on the server and never uploaded or overwritten
+#   └── release.zip                    only exists for a few seconds during a deploy
 #
-# The browser only talks to the Next.js origin; Next.js rewrites /api/* and /sanctum/* to
-# BACKEND_URL (= SITE_URL/backend), which is baked into the build (rewrites are resolved at build time).
+# Uploading thousands of files one by one over FTPS is slow and the host drops the connection, so CI builds
+# one zip, uploads it with a one-shot installer (.github/deploy/_deploy.php) and triggers the installer over
+# HTTPS. The installer unpacks the release, swaps the code directories, runs the database migrations, rebuilds
+# the Laravel caches and deletes itself.
 #
-# Remote layout, paths relative to the FTP login folder (the cPanel home folder):
-#
-#   /bms/backend         Laravel app without public/ (outside the web root, so .env is never served)
-#   /bms/frontend        start.js + app/ (.next/standalone) + tmp/restart.txt
-#   /public_html/backend Laravel public/ (index.php, ops.php, .htaccess)
-#
-# The server .env (backend/.env under REMOTE_APP_DIR) is never uploaded; create it once by hand.
-#
-# Secrets:   FTP_HOST, FTP_USERNAME, FTP_PASSWORD, OPS_TOKEN (same value as OPS_TOKEN in the server .env,
-#            >= 40 chars: openssl rand -hex 32), FIRST_ADMIN_PASSWORD (first install only)
-# Variables: SITE_URL (e.g. https://bms.example.lk), optional REMOTE_WEB_DIR, REMOTE_APP_DIR
-#
-# Prerequisites in the repo (steps skip themselves when missing):
-#   backend/public/ops.php           enables cache reset and migrations after upload
-#   frontend/scripts/cpanel-start.js + next.config.ts `output: "standalone"`   needed by deploy-frontend
+# Secrets:   FTP_HOST, FTP_USERNAME, FTP_PASSWORD, DEPLOY_TOKEN (any random string, >= 40 chars:
+#            openssl rand -hex 32), FIRST_ADMIN_PASSWORD (first install only, >= 12 chars)
+# Variables: SITE_URL (https://scientific-instrument.codeplaystudios.com)
+#            REMOTE_WEB_DIR  document root relative to the FTP login folder   (default: public)
+#            APP_DIR_REL     Laravel folder relative to the document root     (default: ../bms/backend)
+#            FTP_VERIFY_CERT set to "no" ONLY if the host's certificate does not match FTP_HOST
 
 on:
   push:
@@ -30,21 +27,17 @@ on:
   workflow_dispatch:
     inputs:
       first_install:
-        description: "First install: run ALL migrations and the production seeders"
+        description: "First install: seed roles/settings and create the super administrator"
         type: boolean
         default: false
       admin_email:
-        description: "First install: also create this super administrator (password = secret FIRST_ADMIN_PASSWORD)"
+        description: "First install: email of the super administrator (password = secret FIRST_ADMIN_PASSWORD)"
         type: string
         default: ""
       admin_name:
         description: "First install: full name of that administrator"
         type: string
         default: "Super Admin"
-      full_upload:
-        description: "Re-upload every file (use if files on the server were changed or removed by hand)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -56,13 +49,9 @@ concurrency:
 
 env:
   SITE_URL: ${{ vars.SITE_URL }}
-  REMOTE_WEB_DIR: ${{ vars.REMOTE_WEB_DIR || '/public_html' }}
-  REMOTE_APP_DIR: ${{ vars.REMOTE_APP_DIR || '/bms' }}
-  BACKEND_PATH: backend
-  # FTPS is mandatory. Certificate checking is on; set repo variable FTP_VERIFY_CERT=no ONLY if the
-  # host's certificate does not match FTP_HOST (shared hosting often does not).
+  REMOTE_WEB_DIR: ${{ vars.REMOTE_WEB_DIR || 'public' }}
+  APP_DIR_REL: ${{ vars.APP_DIR_REL || '../bms/backend' }}
   FTP_VERIFY_CERT: ${{ vars.FTP_VERIFY_CERT || 'yes' }}
-  FULL_UPLOAD: ${{ inputs.full_upload || false }}
 
 jobs:
   # Test gate: nothing is deployed unless the backend test suite and the frontend checks pass.
@@ -120,7 +109,7 @@ jobs:
         run: php artisan test --compact
 
   test-frontend:
-    name: Test Frontend (lint, types, unit)
+    name: Test Frontend (lint, types, unit, static export)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -148,27 +137,27 @@ jobs:
         working-directory: frontend
         run: npm test
 
-  deploy-backend:
-    name: Build & Deploy Backend (Laravel)
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  deploy:
+    name: Build & Deploy
     needs: [test-backend, test-frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      # fetch-depth: 0 so the "new migrations" step can diff the pushed commit range.
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Check required settings
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
         run: |
           [ -n "$SITE_URL" ] || { echo "::error::Set the repository variable SITE_URL (e.g. https://bms.example.lk)"; exit 1; }
           case "$SITE_URL" in https://*) ;; *) echo "::error::SITE_URL must start with https://"; exit 1;; esac
-
-      - name: Detect ops.php
-        id: ops
-        run: |
-          if [ -f backend/public/ops.php ]; then echo "present=true" >> "$GITHUB_OUTPUT"
-          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "::warning::backend/public/ops.php missing - cache reset and migrations are skipped"; fi
+          for v in FTP_HOST FTP_USERNAME FTP_PASSWORD DEPLOY_TOKEN; do
+            [ -n "${!v}" ] || { echo "::error::Set the repository secret $v"; exit 1; }
+          done
+          [ "${#DEPLOY_TOKEN}" -ge 40 ] || { echo "::error::DEPLOY_TOKEN must be at least 40 characters (openssl rand -hex 32)"; exit 1; }
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -176,211 +165,16 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, bcmath, intl, gd, pdo, pdo_mysql, tokenizer, xml, ctype, json, fileinfo, openssl, zip
           tools: composer:v2
+          coverage: none
 
       - name: Install composer dependencies (from composer.lock)
         working-directory: backend
-        run: composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction
+        run: composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
 
       - name: Audit locked PHP dependencies
         working-directory: backend
         continue-on-error: true
         run: composer audit --locked
-
-      - name: Remove cached config (paths would be wrong on server)
-        working-directory: backend
-        run: rm -f bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php bootstrap/cache/packages.php bootstrap/cache/services.php
-
-      # Excludes are anchored (/public, /tests) so storage/app/public and similar nested folders are kept.
-      - name: Prepare Laravel app folder (without public/)
-        run: |
-          mkdir -p deploy/laravel
-          rsync -a \
-            --exclude='/public' --exclude='node_modules' --exclude='/tests' --exclude='.git*' \
-            --exclude='.env' --exclude='.env.*' --exclude='.claude' --exclude='.ai' \
-            --exclude='CLAUDE.md' --exclude='AGENTS.md' --exclude='README*' --exclude='.editorconfig' \
-            --exclude='.npmrc' --exclude='phpunit.xml' --exclude='.phpunit.cache' \
-            --exclude='/package.json' --exclude='/package-lock.json' --exclude='/vite.config.*' \
-            --exclude='storage/logs/*' --exclude='storage/framework/cache/*' \
-            --exclude='storage/framework/sessions/*' --exclude='storage/framework/views/*' \
-            backend/ deploy/laravel/
-          # Trim vendor/: tests, docs and markdown are never used at runtime (cuts thousands of FTP uploads).
-          find deploy/laravel/vendor -type d \( -iname tests -o -iname test -o -iname docs -o -iname examples \) -prune -exec rm -rf {} +
-          find deploy/laravel/vendor -type f \( -iname '*.md' -o -iname 'phpunit*.xml*' -o -iname '.git*' \) -delete
-          echo "files to deploy: $(find deploy/laravel -type f | wc -l)"
-
-      # index.php (and ops.php) reach the app through __DIR__.'/../'. On the server the app is
-      # REMOTE_APP_DIR/backend, so rewrite that to the relative path from REMOTE_WEB_DIR/backend.
-      - name: Prepare Laravel public folder
-        run: |
-          mkdir -p deploy/public
-          cp -r backend/public/. deploy/public/
-          web="${REMOTE_WEB_DIR#/}/${BACKEND_PATH}"
-          depth=$(awk -F/ '{print NF}' <<< "$web")
-          rel="$(printf '../%.0s' $(seq "$depth"))${REMOTE_APP_DIR#/}/backend"
-          echo "public -> app: $rel"
-          for f in deploy/public/index.php deploy/public/ops.php; do
-            [ -f "$f" ] || continue
-            sed -i "s#__DIR__\.'/\.\./#__DIR__.'/${rel}/#g" "$f"
-            if grep "__DIR__\.'/" "$f" | grep -vqF "__DIR__.'/${rel}/"; then echo "::error::unrewritten path in $f"; exit 1; fi
-          done
-          grep -n "__DIR__" deploy/public/index.php
-          # The Node.js app owns the domain root through Passenger; hand /backend back to Apache + PHP.
-          { printf '<IfModule mod_passenger.c>\n    PassengerEnabled off\n</IfModule>\n\n'; cat backend/public/.htaccess; } > deploy/public/.htaccess
-
-      - name: Install lftp
-        run: sudo apt-get update && sudo apt-get install -y lftp
-
-      - name: Configure lftp
-        run: |
-          cat > ~/.lftprc <<EOF2
-          set ftp:ssl-allow yes
-          set ftp:ssl-force yes
-          set ftp:ssl-protect-list yes
-          set ftp:ssl-protect-data yes
-          set ssl:verify-certificate ${FTP_VERIFY_CERT}
-          set net:max-retries 5
-          set net:reconnect-interval-base 5
-          set net:reconnect-interval-multiplier 1
-          set net:timeout 60
-          set ftp:passive-mode true
-          EOF2
-
-      - name: Deploy Laravel app and public folder (changed files only)
-        env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          app="${REMOTE_APP_DIR}/backend"
-          lftp -c "
-            open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_HOST\";
-            mkdir -p -f $app/storage/framework/cache/data;
-            mkdir -p -f $app/storage/framework/sessions;
-            mkdir -p -f $app/storage/framework/views;
-            mkdir -p -f $app/storage/app/private;
-            mkdir -p -f $app/storage/app/public;
-            mkdir -p -f $app/storage/logs;
-            mkdir -p -f $app/bootstrap/cache;
-            bye;
-          "
-          bash .github/scripts/ftp-sync.sh deploy/laravel "$app" "${REMOTE_APP_DIR}/.deploy/laravel.sha256"
-          bash .github/scripts/ftp-sync.sh deploy/public "${REMOTE_WEB_DIR}/${BACKEND_PATH}" "${REMOTE_APP_DIR}/.deploy/public.sha256"
-
-      # ops.php authenticates on the X-Ops-Token *header* only.
-      - name: Create storage directories and clear caches
-        if: steps.ops.outputs.present == 'true'
-        env:
-          OPS_TOKEN: ${{ secrets.OPS_TOKEN }}
-        run: |
-          sleep 3
-          ops="$SITE_URL/$BACKEND_PATH/ops.php"
-          # First install: the DB has no tables yet (cache store is the DB), so reset must wait for migrations.
-          actions="fix-storage reset"
-          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.first_install }}" = "true" ]; then actions="fix-storage"; fi
-          for action in $actions; do
-            out=$(curl -sS --proto '=https' --tlsv1.2 -w $'\n%{http_code}' -X POST -H "X-Ops-Token: $OPS_TOKEN" "$ops?action=$action")
-            echo "$out" | sed '$d'
-            code=$(echo "$out" | tail -n1)
-            if [ "$code" != "200" ]; then
-              # reset clears the DB-backed cache; without tables it fails, which must not block the deploy.
-              if [ "$action" = "reset" ]; then
-                echo "::warning::ops.php?action=reset returned HTTP $code - cache not cleared, deploy continues"
-                continue
-              fi
-              echo "::error::ops.php?action=$action returned HTTP $code (check OPS_TOKEN in the server .env and SITE_URL)"
-              exit 1
-            fi
-          done
-
-      # Only migrate when the pushed commits ADDED/CHANGED migration files.
-      - name: Detect new migration files in this push
-        id: newmigs
-        run: |
-          BEFORE='${{ github.event.before }}'
-          SHA='${{ github.sha }}'
-          if [ -z "$BEFORE" ] || ! git rev-parse -q --verify "$BEFORE^{commit}" >/dev/null 2>&1; then
-            BEFORE="$(git rev-parse -q --verify "$SHA^" || echo "$SHA")"
-          fi
-          files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$SHA" -- backend/database/migrations/ \
-            | grep '\.php$' | sed 's#^backend/##' || true)
-          echo "Range: $BEFORE..$SHA"
-          echo "New / changed migration files:"
-          echo "${files:-<none>}"
-          if [ -n "$files" ]; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
-          {
-            echo "files<<__EOF__"
-            echo "$files"
-            echo "__EOF__"
-          } >> "$GITHUB_OUTPUT"
-
-      # The admin password comes from the FIRST_ADMIN_PASSWORD secret (masked in logs) and the
-      # account must change it at first login. create-admin refuses to run if any user exists.
-      - name: First install - migrate all, seed, create admin
-        if: steps.ops.outputs.present == 'true' && github.event_name == 'workflow_dispatch' && inputs.first_install
-        env:
-          OPS_TOKEN: ${{ secrets.OPS_TOKEN }}
-          ADMIN_EMAIL: ${{ inputs.admin_email }}
-          ADMIN_NAME: ${{ inputs.admin_name }}
-          ADMIN_PASSWORD: ${{ secrets.FIRST_ADMIN_PASSWORD }}
-        run: |
-          ops="$SITE_URL/$BACKEND_PATH/ops.php"
-          call() {
-            out=$(curl -sS --proto '=https' --tlsv1.2 -w $'\n%{http_code}' -X POST -H "X-Ops-Token: $OPS_TOKEN" "$@")
-            code=$(echo "$out" | tail -n1); json=$(echo "$out" | sed '$d')
-            echo "$json"
-            if [ "$code" != "200" ] || echo "$json" | jq -e 'has("error")' >/dev/null 2>&1; then
-              echo "::error::first-install step failed (HTTP $code)"; exit 1
-            fi
-          }
-          call "$ops?action=migrate-all"
-          call "$ops?action=seed"
-          if [ -n "$ADMIN_EMAIL" ]; then
-            [ -n "$ADMIN_PASSWORD" ] || { echo "::error::Set the secret FIRST_ADMIN_PASSWORD"; exit 1; }
-            call --data-urlencode "email=$ADMIN_EMAIL" --data-urlencode "name=$ADMIN_NAME" \
-                 --data-urlencode "password=$ADMIN_PASSWORD" "$ops?action=create-admin"
-          fi
-
-      # Never fails the deploy: a migration error is surfaced as a warning and applied by hand.
-      - name: Run new database migrations
-        if: steps.ops.outputs.present == 'true' && steps.newmigs.outputs.has == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.first_install)
-        continue-on-error: true
-        env:
-          OPS_TOKEN: ${{ secrets.OPS_TOKEN }}
-          NEW_MIGRATIONS: ${{ steps.newmigs.outputs.files }}
-        run: |
-          paths=$(printf '%s' "$NEW_MIGRATIONS" | paste -sd, -)
-          echo "Applying migrations: $paths"
-          out=$(curl -sS --proto '=https' --tlsv1.2 -w $'\n%{http_code}' -X POST -H "X-Ops-Token: $OPS_TOKEN" \
-            --data-urlencode "paths=$paths" \
-            "$SITE_URL/$BACKEND_PATH/ops.php?action=migrate")
-          code=$(printf '%s' "$out" | tail -n1)
-          json=$(printf '%s' "$out" | sed '$d')
-          echo "$json"
-          if [ "$code" != "200" ]; then
-            echo "::warning::migrate endpoint returned HTTP $code - migrations NOT applied, deploy continues"
-            exit 0
-          fi
-          if printf '%s' "$json" | jq -e 'has("error")' >/dev/null 2>&1; then
-            echo "::warning::a migration failed - see output above; deploy continues, apply it by hand"
-            exit 0
-          fi
-          echo "migrations applied OK"
-
-      - name: Health check
-        run: |
-          code=$(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code}' "$SITE_URL/$BACKEND_PATH/up")
-          echo "GET /$BACKEND_PATH/up -> $code"
-          [ "$code" = "200" ] || { echo "::error::Laravel health check failed"; exit 1; }
-
-  deploy-frontend:
-    name: Build & Deploy Frontend (Next.js)
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    # After the backend, so the API a new frontend relies on is live first, and so the two jobs
-    # never open concurrent FTP sessions against the same hosting account.
-    needs: deploy-backend
-    steps:
-      - uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -389,7 +183,7 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
 
@@ -398,67 +192,129 @@ jobs:
         continue-on-error: true
         run: npm audit --audit-level=high
 
-      # BACKEND_URL feeds the /api and /sanctum rewrites in next.config.ts; they are resolved at
-      # build time, so it must be the public backend URL here, not read from the cPanel app environment.
-      - name: Build frontend
+      # STATIC_EXPORT=1 (next.config.ts) writes the site to frontend/out. The API is on the same origin and
+      # the app calls it with relative URLs (/api/v1), so no API URL is baked into the build.
+      - name: Build frontend (static export)
         working-directory: frontend
         env:
-          BACKEND_URL: ${{ vars.SITE_URL }}/backend
+          STATIC_EXPORT: '1'
         run: npm run build
 
-      # cPanel's Node.js selector reserves node_modules in the app root for its own symlink,
-      # so the standalone bundle goes into app/ and start.js loads it.
-      - name: Assemble standalone bundle
+      - name: Assemble release
         run: |
-          [ -f frontend/.next/standalone/server.js ] || { echo "::error::frontend/.next/standalone/server.js missing (is output: 'standalone' set in next.config.ts?)"; exit 1; }
-          [ -f frontend/scripts/cpanel-start.js ] || { echo "::error::frontend/scripts/cpanel-start.js missing"; exit 1; }
-          mkdir -p deploy/frontend/app
-          cp -rL frontend/.next/standalone/. deploy/frontend/app/
-          nm=deploy/frontend/app/node_modules
-          [ -d "$nm/next" ] && [ -d "$nm/@swc/helpers" ] || { echo "::error::next or @swc/helpers missing from standalone node_modules"; exit 1; }
-          mkdir -p deploy/frontend/app/.next
-          cp -r frontend/.next/static deploy/frontend/app/.next/static
-          if [ -d frontend/public ]; then cp -r frontend/public deploy/frontend/app/public; fi
-          cp frontend/scripts/cpanel-start.js deploy/frontend/start.js
+          set -euo pipefail
+          mkdir -p release/site release/app
 
-      - name: Install lftp
-        run: sudo apt-get update && sudo apt-get install -y lftp
+          # --- site: the static export ---------------------------------------------------------------
+          cp -r frontend/out/. release/site/
 
-      - name: Configure lftp
+          # laravel.php = the application's public/index.php, pointed at the app folder outside the
+          # document root: every __DIR__.'/../x' becomes __DIR__.'/<APP_DIR_REL>/x'.
+          sed "s#__DIR__\.'/\.\./#__DIR__.'/${APP_DIR_REL}/#g" backend/public/index.php > release/site/laravel.php
+          if grep "__DIR__\.'/" release/site/laravel.php | grep -vqF "__DIR__.'/${APP_DIR_REL}/"; then
+            echo "::error::unrewritten path in laravel.php"; exit 1
+          fi
+          grep -n "__DIR__" release/site/laravel.php
+
+          # .htaccess: the template plus one pair of rewrite rules per pre-rendered dynamic route
+          # (every directory named "_" in the export is the placeholder of a [param] segment).
+          : > routes.txt
+          while IFS= read -r dir; do
+            prefix=${dir#frontend/out/}; prefix=${prefix%/_}
+            printf '    RewriteRule ^%s/[^/]+/?$ %s/_/ [L]\n'      "$prefix" "$prefix" >> routes.txt
+            printf '    RewriteRule ^%s/[^/]+/(.+)$ %s/_/$1 [L]\n' "$prefix" "$prefix" >> routes.txt
+          done < <(find frontend/out -type d -name _ | sort)
+          [ -s routes.txt ] || { echo "::error::no dynamic route placeholders found in the export"; exit 1; }
+          echo "dynamic routes: $(( $(wc -l < routes.txt) / 2 ))"
+          sed -e '/__DYNAMIC_ROUTES__/{r routes.txt' -e 'd}' .github/deploy/htaccess.tmpl > release/site/.htaccess
+
+          # --- app: Laravel without public/, tests, secrets and runtime state -------------------------
+          rsync -a \
+            --exclude='/public' --exclude='/tests' --exclude='node_modules' --exclude='.git*' \
+            --exclude='.env' --exclude='.env.*' --exclude='.claude' --exclude='.ai' \
+            --exclude='CLAUDE.md' --exclude='AGENTS.md' --exclude='README*' --exclude='.editorconfig' \
+            --exclude='phpunit.xml' --exclude='.phpunit.cache' --exclude='.phpunit.result.cache' \
+            --exclude='/package.json' --exclude='/package-lock.json' --exclude='/vite.config.*' \
+            --exclude='/storage' --exclude='/bootstrap/cache' \
+            backend/ release/app/
+          # Trim vendor/: tests, docs and markdown are never used at runtime.
+          find release/app/vendor -type d \( -iname tests -o -iname test -o -iname docs -o -iname examples \) -prune -exec rm -rf {} +
+          find release/app/vendor -type f \( -iname '*.md' -o -iname 'phpunit*.xml*' -o -iname '.git*' \) -delete
+
+          # --- sanity ----------------------------------------------------------------------------------
+          for f in release/site/index.html release/site/.htaccess release/site/laravel.php \
+                   release/app/artisan release/app/vendor/autoload.php release/app/bootstrap/app.php; do
+            [ -f "$f" ] || { echo "::error::missing $f in release"; exit 1; }
+          done
+          [ ! -e release/app/.env ] || { echo "::error::.env must never be in the release"; exit 1; }
+
+      - name: Build release archive and installer
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
         run: |
-          cat > ~/.lftprc <<EOF2
-          set ftp:ssl-allow yes
-          set ftp:ssl-force yes
-          set ftp:ssl-protect-list yes
-          set ftp:ssl-protect-data yes
-          set ssl:verify-certificate ${FTP_VERIFY_CERT}
-          set net:max-retries 5
-          set net:reconnect-interval-base 5
-          set net:reconnect-interval-multiplier 1
-          set net:timeout 60
-          set ftp:passive-mode true
-          EOF2
+          set -euo pipefail
+          (cd release && zip -qr -9 ../release.zip site app)
+          ls -lh release.zip
+          hash=$(printf '%s' "$DEPLOY_TOKEN" | sha256sum | cut -d' ' -f1)
+          sed -e "s/__TOKEN_SHA256__/$hash/" -e "s#__APP_DIR_REL__#${APP_DIR_REL}#" .github/deploy/_deploy.php > _deploy.php
+          php -l _deploy.php
 
-      # restart.txt is uploaded last: Passenger restarts the Node.js app when it changes.
-      - name: Deploy frontend (changed files only) and restart the Node.js app
+      # The zip goes next to the document root (never inside it, so it cannot be downloaded); only the
+      # installer goes into the document root. The new .htaccess is installed by the installer itself, which
+      # also keeps the cPanel PHP-version block of the existing one.
+      - name: Upload release over FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          dir="${REMOTE_APP_DIR}/frontend"
-          bash .github/scripts/ftp-sync.sh deploy/frontend "$dir" "${REMOTE_APP_DIR}/.deploy/frontend.sha256"
-          date -u +%Y-%m-%dT%H:%M:%SZ > restart.txt
-          lftp -c "
-            open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_HOST\";
-            mkdir -p -f $dir/tmp;
-            put -O $dir/tmp ./restart.txt;
-            bye;
-          "
+          set -euo pipefail
+          web="${REMOTE_WEB_DIR#/}"; web="${web%/}"
+          zipdir=$(dirname "$web"); [ "$zipdir" = "." ] && zipdir="" || zipdir="$zipdir/"
+          insecure=""; [ "$FTP_VERIFY_CERT" = "no" ] && insecure="-k"
+          up() {
+            curl --ssl-reqd $insecure --ftp-create-dirs --retry 3 --retry-all-errors -sS \
+              --user "$FTP_USERNAME:$FTP_PASSWORD" -T "$1" "ftp://$FTP_HOST:21/$2"
+          }
+          up release.zip "${zipdir}release.zip"
+          up _deploy.php "$web/_deploy.php"
+
+      - name: Install release on the server
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.FIRST_ADMIN_PASSWORD }}
+          FIRST_INSTALL: ${{ github.event_name == 'workflow_dispatch' && inputs.first_install }}
+          ADMIN_EMAIL: ${{ inputs.admin_email }}
+          ADMIN_NAME: ${{ inputs.admin_name }}
+        run: |
+          args=()
+          if [ "$FIRST_INSTALL" = "true" ]; then
+            if [ -n "$ADMIN_EMAIL" ]; then
+              [ "${#ADMIN_PASSWORD}" -ge 12 ] || { echo "::error::Set the secret FIRST_ADMIN_PASSWORD (at least 12 characters)"; exit 1; }
+            fi
+            args+=(--data-urlencode "first_install=1" --data-urlencode "admin_email=$ADMIN_EMAIL" \
+                   --data-urlencode "admin_name=$ADMIN_NAME" --data-urlencode "admin_password=$ADMIN_PASSWORD")
+          fi
+          out=$(curl -sS --proto '=https' --tlsv1.2 --max-time 900 -w $'\n%{http_code}' -X POST \
+            -H "X-Deploy-Token: $DEPLOY_TOKEN" "${args[@]}" "${SITE_URL%/}/_deploy.php")
+          code=$(printf '%s' "$out" | tail -n1)
+          printf '%s\n' "$out" | sed '$d'
+          if [ "$code" != "200" ]; then
+            echo "::error::installer returned HTTP $code (404 = _deploy.php missing or wrong DEPLOY_TOKEN; check SITE_URL and REMOTE_WEB_DIR)"
+            exit 1
+          fi
+
+      - name: Health check
+        run: |
+          code=$(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code}' "${SITE_URL%/}/up")
+          echo "GET /up -> $code"
+          [ "$code" = "200" ] || { echo "::error::Laravel health check failed"; exit 1; }
 
       - name: Smoke test
         run: |
-          sleep 10
-          code=$(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code}' "$SITE_URL/login")
+          code=$(curl -sSL --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code}' "${SITE_URL%/}/login")
           echo "GET /login -> $code"
           [ "$code" = "200" ] || { echo "::error::frontend did not answer 200 on /login"; exit 1; }
+          code=$(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code}' "${SITE_URL%/}/sanctum/csrf-cookie")
+          echo "GET /sanctum/csrf-cookie -> $code"
+          [ "$code" = "204" ] || { echo "::error::API did not answer 204 on /sanctum/csrf-cookie"; exit 1; }
